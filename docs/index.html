@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="הפיכת HTML ונכסים לחבילת SCORM 1.2 ל-Cornerstone. הקבצים מעובדים בדפדפן, בלי העלאה לשרת.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SCORM Packager | HTML ל-SCORM 1.2">
+  <meta property="og:description" content="בוחרים ZIP או תיקייה ומורידים חבילה אחת ל-Cornerstone. הקבצים נשארים בדפדפן.">
+  <meta property="og:image" content="https://urlcallapp.github.io/scorm-packager/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>SCORM Packager | HTML ל-SCORM 1.2</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="site.css">
+  <script src="vendor/zip.min.js" defer></script>
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header class="top"><div class="shell top-inner">
+    <div class="brand" dir="ltr"><img src="icon.svg" width="35" height="35" alt=""> SCORM Packager</div>
+    <div class="local"><span aria-hidden="true"></span> עיבוד מקומי בדפדפן</div>
+  </div></header>
+  <main class="shell">
+    <div class="intro">
+      <div class="eyebrow"><bdi>HTML</bdi><i aria-hidden="true">←</i><bdi>SCORM 1.2</bdi></div>
+      <h1>מ־<bdi>HTML</bdi> לחבילת <bdi>SCORM</bdi></h1>
+      <p>בחרו קובץ ZIP או תיקייה עם ה־HTML והנכסים שלו. הכלי יפיק ZIP אחד להעלאה ל־Cornerstone, בלי להעלות את קובצי המקור לשרת.</p>
+    </div>
+    <div class="layout">
+      <form id="builder" novalidate>
+        <section class="step" aria-labelledby="input-title">
+          <div class="step-head"><span class="step-num">01</span><h2 id="input-title">קובצי המקור</h2></div>
+          <div class="drop" id="drop">
+            <span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="27" height="27"><path d="M12 16V4m-4 4 4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <strong>גררו ZIP לכאן או בחרו קבצים</strong>
+            <div class="actions"><button type="button" id="pickZip" class="secondary">בחירת ZIP</button><button type="button" id="pickDir" class="secondary">בחירת תיקייה</button></div>
+            <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+            <input type="file" id="dirInput" webkitdirectory multiple hidden>
+            <button type="button" id="sample" class="linklike">נסו דוגמה מוכנה</button>
+          </div>
+          <p class="muted tiny limits">עד 100 MiB לקובץ ZIP, 250 MiB אחרי חילוץ ו־5,000 קבצים. בדפדפן במובייל, ZIP הוא האפשרות המומלצת.</p>
+          <div id="sourceInfo" class="source" hidden><bdi id="sourceName"></bdi><span id="sourceStats"></span></div>
+        </section>
+        <section class="step configuration" aria-labelledby="options-title">
+          <div class="step-head"><span class="step-num">02</span><h2 id="options-title">הגדרות הקורס</h2></div>
+          <fieldset id="configuration" disabled>
+            <div class="field-row">
+              <label>שם הקורס<input id="courseTitle" name="courseTitle" type="text" maxlength="160" placeholder="לדוגמה: הדרכת היכרות" dir="auto" required></label>
+              <label>קובץ פתיחה<select id="entry" name="entry" dir="ltr" required><option value="">בחרו קובצי מקור תחילה</option></select></label>
+            </div>
+            <label>איך לדווח השלמה?<select id="mode" name="mode">
+              <option value="manual">כפתור ״סיום קורס״ ללומד</option>
+              <option value="hook">המשחק קובע מתי הושלם (JavaScript)</option>
+              <option value="launch">פתיחה בלבד, בלי סימון השלמה</option>
+              <option value="existing">התוכן כבר יודע לדווח ל־SCORM 1.2</option>
+            </select></label>
+            <p id="modeHelp" class="muted tiny"></p>
+            <details class="advanced"><summary>הגדרות מתקדמות</summary>
+              <p class="muted tiny">אפשר להשאיר את כל השדות בברירת המחדל. ההשפעה של נתוני SCORM תלויה ב־LMS.</p>
+              <h3>מזהים ומטא־דאטה</h3>
+              <div class="field-row">
+                <label>מזהה חבילה<input id="identifier" type="text" dir="ltr" maxlength="80" placeholder="course-id"></label>
+                <label>גרסת חבילה<input id="version" type="text" dir="ltr" maxlength="32" placeholder="1.0" value="1.0"></label>
+                <label>שם הפריט בתפריט הקורס<input id="itemTitle" type="text" dir="auto" maxlength="160" placeholder="כמו שם הקורס"></label>
+                <label>שפת התוכן<input id="language" type="text" dir="ltr" maxlength="35" placeholder="he, en-US"></label>
+              </div>
+              <label>תיאור הקורס<textarea id="description" maxlength="1000" dir="auto" rows="2"></textarea></label>
+              <p class="muted tiny">שפה ותיאור נכתבים ל־manifest; אין הבטחה ש־Cornerstone ימלא מהם שדות בקטלוג.</p>
+              <h3>פתיחה ומעקב</h3>
+              <div class="field-row">
+                <label>פרמטרים לכתובת הפתיחה<input id="parameters" type="text" dir="ltr" maxlength="1024" placeholder="?lang=he&amp;theme=dark"></label>
+                <label>נתוני פתיחה ל־LMS<input id="launchData" type="text" dir="auto" maxlength="255" placeholder="cmi.launch_data"></label>
+                <label>ציון סף (0–100)<input id="mastery" type="number" min="0" max="100" step="1" placeholder="ללא"></label>
+                <label>זמן מרבי בדקות<input id="timeLimit" type="number" min="1" max="599999" step="1" placeholder="ללא"></label>
+              </div>
+              <label>פעולה בסיום הזמן<select id="timeAction" disabled>
+                <option value="">לפי ברירת המחדל של המערכת</option><option value="exit,message">יציאה והצגת הודעה</option><option value="exit,no message">יציאה ללא הודעה</option><option value="continue,message">המשך עם הודעה</option><option value="continue,no message">המשך ללא הודעה</option>
+              </select></label>
+              <p class="muted tiny">זמן מרבי, פעולת זמן וציון סף הם שדות תקניים, לא טיימר או חישוב ציון של הכלי. הציון מגיע מהקוד שלכם; אכיפה והצגה תלויות ב־LMS ובקורס.</p>
+              <label id="resumeField" class="check"><input id="resume" type="checkbox" checked> לאפשר שמירה וחזרה דרך גשר ה־JavaScript</label>
+              <h3>קובץ הפלט</h3>
+              <div class="field-row">
+                <label>שם קובץ ZIP<input id="outputName" dir="auto" maxlength="100" type="text" placeholder="נגזר משם הקורס"></label>
+                <label>דחיסה<select id="compression"><option value="1">דחיסה מהירה</option><option value="0">ללא דחיסה</option></select></label>
+              </div>
+              <label id="flattenField" class="check" hidden><input id="flatten" type="checkbox" checked> להסיר תיקיית עטיפה משותפת של ה־ZIP</label>
+            </details>
+          </fieldset>
+        </section>
+        <section class="step finish" aria-labelledby="output-title">
+          <div class="step-head"><span class="step-num">03</span><h2 id="output-title">החבילה להורדה</h2></div>
+          <p id="status" role="status" aria-live="polite" class="status">בחרו קובצי מקור כדי להתחיל.</p>
+          <details id="warnings" class="warnings" hidden><summary id="warningTitle"></summary><ul id="warningList"></ul></details>
+          <div class="actions"><button id="build" type="submit" class="primary" disabled>יצירת חבילת SCORM</button><a id="download" class="download" hidden>הורדת ZIP <span aria-hidden="true">↓</span></a></div>
+          <p id="downloadName" class="muted tiny" dir="auto" hidden></p>
+        </section>
+      </form>
+      <aside aria-label="בדיקות והעלאה">
+        <div class="rail-label"><span aria-hidden="true">●</span> אחרי האריזה</div>
+        <section class="aside-section"><h2>בדיקה ב־<bdi>scorm.dev</bdi></h2><p>אחרי ההורדה, פתחו את הסימולטור ובחרו בו את ה־ZIP. אפשר לבדוק את הפתיחה ואת דיווחי ה־SCORM. הסימולטור לא ממיר HTML לחבילת SCORM.</p><a href="https://scorm.dev/" target="_blank" rel="noopener noreferrer">פתיחת הסימולטור ↗</a></section>
+        <section class="aside-section"><h2>העלאה ל־<bdi>Cornerstone</bdi></h2><p>העלו את ה־ZIP בלי לחלץ. בדקו את הטיוטה במערכת לפני פרסום.</p><div dir="ltr" class="crumbs">Admin › Tools › Learning › Content Uploader</div><a href="https://help.csod.com/help/csod_0/Content/Content/Content_Uploader/Create_New_Online_Course/Content_Uploader_-_Upload_Files.htm" target="_blank" rel="noopener noreferrer">מדריך ההעלאה הרשמי ↗</a></section>
+        <section class="aside-section"><h2>מה עדיין צריך לחבר?</h2><p>לזיהוי ניצחון, שמירת מצב או ציון צריך לחבר את הקוד של המשחק ל־SCORM. הקובץ שנוצר לא מזהה את הלוגיקה הזאת מעצמו.</p><a href="https://github.com/urlcallapp/scorm-packager#javascript-bridge" target="_blank" rel="noopener noreferrer">דוגמאות חיבור לקוד ↗</a></section>
+      </aside>
+    </div>
+    <footer><span dir="ltr">SCORM Packager · 1.2</span><span>האתר לא מריץ את קובצי המקור. בדקו רק תוכן שאתם סומכים עליו.</span></footer>
+  </main>
+</body>
+</html>
