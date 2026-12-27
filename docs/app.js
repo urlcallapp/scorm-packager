@@ -1,7 +1,8 @@
 import {fromZip,fromFolder,commonRoot,packageRows,chooseEntry,htm,settings,buildZip,outputName,inspect} from './packer.js';
+import {detectCompletion} from './detect.js';
 const byId=id=>document.getElementById(id);
-const state={source:null,rows:[],busy:false,url:null};
-const modes={manual:'הלומד לוחץ על כפתור סיום כדי לדווח השלמה. אין צורך לשנות את הקוד.',hook:'התוכן קובע מתי לדווח השלמה, ציון או שמירת מצב. צריך לחבר בקוד את גשר ה־JavaScript.',launch:'נרשמים פתיחה וזמן במערכת, אך לא נשלחת השלמה.',existing:'קובץ הכניסה נפתח ישירות, בלי עטיפה. בחרו רק אם הקוד כבר משתמש ב־SCORM 1.2.'};
+const state={source:null,rows:[],busy:false,url:null,detected:null};
+const modes={manual:'הלומד לוחץ על כפתור סיום כדי לדווח השלמה. אין צורך לשנות את הקוד.',auto:'החבילה קוראת את מצב המשחק שבתוך הדף ומדווחת השלמה כשהוא נגמר. מתאים למשחק עם שלבים.',hook:'התוכן קובע מתי לדווח השלמה, ציון או שמירת מצב. צריך לחבר בקוד את גשר ה־JavaScript.',launch:'נרשמים פתיחה וזמן במערכת, אך לא נשלחת השלמה.',existing:'קובץ הכניסה נפתח ישירות, בלי עטיפה. בחרו רק אם הקוד כבר משתמש ב־SCORM 1.2.'};
 function status(text,type=''){const el=byId('status');el.className=`status ${type}`;el.textContent=text;}
 function showWarnings(messages=[]){
   byId('warnings').hidden=!messages.length;byId('warningTitle').textContent=`דברים שכדאי לבדוק (${messages.length})`;
@@ -17,6 +18,7 @@ function controls(){
   byId('build').disabled=state.busy||!state.source||!byId('entry').value;
   byId('modeHelp').textContent=modes[byId('mode').value];
   byId('resumeField').hidden=byId('mode').value!=='hook';
+  byId('ruleField').hidden=byId('mode').value!=='auto';
   byId('timeAction').disabled=!byId('timeLimit').value;
 }
 function fileSize(bytes){return bytes<1048576?`${Math.max(1,Math.ceil(bytes/1024))} KiB`:`${(bytes/1048576).toFixed(1)} MiB`;}
@@ -34,10 +36,34 @@ function updateFiles(preserve=false){
   byId('sourceInfo').hidden=false;
   status(paths.length?'בחרו הגדרות ולחצו על יצירת החבילה.':'לא נמצא קובץ HTML. בחרו ZIP או תיקייה אחרים.',paths.length?'':'error');
 }
+function showDetection(found){
+  const box=byId('ruleEvidence'),list=byId('ruleEvidenceList');
+  box.hidden=!found;
+  byId('ruleSummary').textContent=found?found.summary:'';
+  if(!found)return list.replaceChildren();
+  list.replaceChildren(...found.evidence.map(item=>{const li=document.createElement('li');li.textContent=`${item.path}:${item.line} — ${item.snippet}`;li.dir='ltr';return li;}));
+}
+async function detect(prefer=false){
+  let found=null;
+  try{found=await detectCompletion(state.rows,byId('entry').value);}catch{found=null;}
+  state.detected=found;showDetection(found);
+  if(found){
+    byId('rule').value=found.expr;
+    if(prefer||byId('mode').value==='auto')byId('mode').value='auto';
+  }else if(byId('mode').value==='auto'){
+    byId('rule').value='';byId('mode').value='manual';
+  }
+  controls();
+  return found;
+}
 async function load(action){
   if(state.busy)return;state.busy=true;state.source=null;state.rows=[];byId('sourceInfo').hidden=true;
   clearDownload();showWarnings();controls();status('קורא את הקבצים בדפדפן…');
-  try{state.source=await action();byId('courseTitle').value=state.source.name.replace(/\.zip$/i,'').slice(0,160);byId('flatten').checked=true;updateFiles();}
+  try{
+    state.source=await action();byId('courseTitle').value=state.source.name.replace(/\.zip$/i,'').slice(0,160);byId('flatten').checked=true;updateFiles();
+    const found=await detect(true);
+    if(found)status(`זוהה מבנה שלבים במשחק (${found.playable} שלבים זמינים מתוך ${found.stages}). ההשלמה תירשם אוטומטית בסיום; בדקו את הביטוי בהגדרות.`,'ready');
+  }
   catch(err){status(err.message||'קריאת הקבצים נכשלה.','error');}
   finally{state.busy=false;controls();}
 }
@@ -68,11 +94,14 @@ drop.addEventListener('drop',e=>{
 });
 byId('configuration').addEventListener('input',e=>{
   if(!state.source||state.busy)return;clearDownload();showWarnings();
-  if(e.target.id==='flatten')updateFiles(true);else status('הגדרות מעודכנות. צרו את החבילה כדי להוריד את הגרסה הזאת.');controls();
+  if(e.target.id==='flatten'){updateFiles(true);detect();}
+  else if(e.target.id==='entry')detect();
+  else status('הגדרות מעודכנות. צרו את החבילה כדי להוריד את הגרסה הזאת.');
+  controls();
 });
 byId('builder').addEventListener('submit',async e=>{
   e.preventDefault();if(state.busy||!state.source)return;clearDownload();showWarnings();
-  const ids=['identifier','version','itemTitle','language','description','parameters','launchData','mastery','timeLimit','timeAction','outputName','compression','entry','mode'];
+  const ids=['identifier','version','itemTitle','language','description','parameters','launchData','mastery','timeLimit','timeAction','outputName','compression','entry','mode','rule'];
   const raw=Object.fromEntries(ids.map(id=>[id,byId(id).value]));raw.title=byId('courseTitle').value;raw.resume=byId('resume').checked;
   if(['mastery','timeLimit'].some(id=>byId(id).validity.badInput))return status('הזינו מספר תקין בשדות הציון והזמן.','error');
   state.busy=true;controls();status('בודק את הקבצים ואת הגדרות ה־SCORM…');

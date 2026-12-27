@@ -2,9 +2,10 @@ from pathlib import Path
 from zipfile import ZipFile
 from urllib.parse import unquote
 from lxml import etree as e
+import json
 import sys
-zpath, dest, kind = sys.argv[1:]
-fixture=Path('test/fixture/course')
+zpath, dest, kind = sys.argv[1:4]
+fixture=Path('test/fixture')/ (sys.argv[4] if len(sys.argv)>4 else 'course')
 dest=Path(dest)
 a='http://www.adlnet.org/xsd/adlcp_rootv1p2'
 c='http://www.imsproject.org/xsd/imscp_rootv1p1p2'
@@ -36,6 +37,11 @@ with ZipFile(zpath) as z:
         assert r.findtext('.//m:language',namespaces=ns)=='en-US'
         assert r.findtext('.//m:description/m:langstring',namespaces=ns)=='Synthetic & private fixture'
         assert all(i.compress_type==0 for i in z.infolist())
+    if kind=='auto':
+        config=z.read('scorm-wrapper/config.js').decode('utf-8')
+        payload=json.loads(config.split('=',1)[1].strip().rstrip(';'))
+        assert payload['mode']=='auto'
+        assert payload['rule']
     if kind=='existing': assert not any(n.startswith('scorm-wrapper/') for n in z.namelist())
     z.extractall(dest)
 # A composite schema resolves all package namespaces without network access.

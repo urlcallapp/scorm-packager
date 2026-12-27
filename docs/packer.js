@@ -5,6 +5,7 @@ const imscp = 'http://www.imsproject.org/xsd/imscp_rootv1p1p2';
 const imsmd = 'http://www.imsglobal.org/xsd/imsmd_rootv1p2p1';
 const adlcp = 'http://www.adlnet.org/xsd/adlcp_rootv1p2';
 const reserved = ['imsmanifest.xml', 'scorm-wrapper', ...schemaFiles].map(p => p.toLowerCase());
+export const modeIds = ['manual', 'auto', 'hook', 'launch', 'existing'];
 const htmlExt = /\.html?$/i;
 const xmlUnsafe = /[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu;
 const filePath = p => p.split('/').map(s => encodeURIComponent(s)).join('/');
@@ -113,7 +114,10 @@ export function settings(raw, rows) {
   const title=raw.title.trim();
   if (!title) throw new Error('הזינו שם לקורס.');
   if (!htm(raw.entry) || !rows.some(x=>x.path===raw.entry)) throw new Error('בחרו קובץ פתיחה מסוג HTML.');
-  if (!['manual','hook','launch','existing'].includes(raw.mode)) throw new Error('בחרו שיטת השלמה.');
+  if (!modeIds.includes(raw.mode)) throw new Error('בחרו שיטת השלמה.');
+  const rule=raw.mode==='auto' ? String(raw.rule??'').trim() : '';
+  if (raw.mode==='auto' && !rule) throw new Error('בחרו השלמה אוטומטית רק עם ביטוי זיהוי. בחרו ZIP אחר או עברו לכפתור סיום ידני.');
+  if (rule.length>2000) throw new Error('ביטוי הזיהוי ארוך מדי (מגבלה: 2,000 תווים).');
   if (rows.some(x=>/(^|\/)imsmanifest\.xml$/i.test(x.path))) throw new Error('המקור כבר מכיל imsmanifest.xml. אין לארוז חבילת SCORM קיימת מחדש; בדקו אותה ישירות בסימולטור.');
   const conflict=rows.find(x=>reserved.includes(folderKey(x.path.split('/')[0])));
   if (conflict) throw new Error(`שם זה שמור לפלט של SCORM: ${conflict.path}`);
@@ -129,7 +133,7 @@ export function settings(raw, rows) {
   const timeAction=timeLimit === null ? '' : raw.timeAction;
   if (!['','exit,message','exit,no message','continue,message','continue,no message'].includes(timeAction)) throw new Error('פעולת זמן לא תקינה.');
   if (raw.launchData.length>255) throw new Error('נתוני פתיחה מוגבלים ל־255 תווים.');
-  return {...raw, title, identifier, language, parameters, mastery, timeLimit, timeAction, itemTitle:raw.itemTitle.trim()||title, version:raw.version.trim()||'1.0', description:raw.description.trim()};
+  return {...raw, rule, title, identifier, language, parameters, mastery, timeLimit, timeAction, itemTitle:raw.itemTitle.trim()||title, version:raw.version.trim()||'1.0', description:raw.description.trim()};
 }
 function optional(tag, val) {return val===null || val==='' ? '' : `\n        <adlcp:${tag}>${xml(val)}</adlcp:${tag}>`;}
 function cmits(minutes) {return minutes===null ? null : `${String(Math.floor(minutes/60)).padStart(4,'0')}:${String(minutes%60).padStart(2,'0')}:00.00`;}
@@ -176,6 +180,7 @@ export async function buildZip(s, rows, tick=()=>{}) {
     const lang=/^en(?:-|$)/i.test(s.language) ? 'en' : 'he';
     const files=await Promise.all(wrapperFiles.slice(0,3).map(async n=>[n,await staticFile(`template/${n.slice(14)}`)]));
     const config={title:s.title, entry:`../${filePath(s.entry)}${s.parameters}`, mode:s.mode, resume:s.resume, lang};
+    if(s.mode==='auto')config.rule=s.rule;
     files.push([wrapperFiles[3],new Blob(['globalThis.SCORM_PACKAGE_CONFIG = ',JSON.stringify(config).replace(/[\u2028\u2029]/g,c=>c==='\u2028'?'\\u2028':'\\u2029'),';\n'],{type:'text/javascript'})]);
     assets.push(...files);
   }
@@ -195,6 +200,10 @@ export async function buildZip(s, rows, tick=()=>{}) {
 export async function inspect(rows,s) {
   const notes=new Set(), paths=new Set(rows.map(x=>x.path));
   if(s.mode==='manual')notes.add('כפתור הסיום לא מאמת שהלומד סיים משימה או עבר מבחן.');
+  if(s.mode==='auto'){
+    notes.add('ההשלמה נקבעת לפי ביטוי שקורא את מצב המשחק שבתוך הדף. אם הביטוי נכשל או שהדפדפן חוסם הרצת ביטויים, הלומד יקבל כפתור סיום ידני.');
+    notes.add('שינוי שמות המשתנים או השדות במשחק ישבור את ביטוי הזיהוי. בדקו את החבילה בסימולטור אחרי כל עדכון של המשחק.');
+  }
   if(s.mode==='existing')notes.add('הכלי לא מוסיף חיבור או מאמת שהקוד הקיים מדווח ל־SCORM 1.2.');
   else notes.add('התוכן נפתח בתוך iframe ב־LMS. תוכן שדורש את החלון הראשי, שרת או גישה לאתרים אחרים עשוי לדרוש התאמה.');
   if(s.mastery!==null && ['manual','launch'].includes(s.mode))notes.add('הוגדר ציון סף, אבל שיטת ההשלמה שנבחרה לא שולחת ציון.');

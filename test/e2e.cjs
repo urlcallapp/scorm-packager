@@ -20,7 +20,7 @@ function harness(kind) {
   window.mount=()=>{const f=document.createElement('iframe');f.id='sco';f.style='width:100%;height:90vh;border:0';f.src='/${kind}/scorm-wrapper/index.html';document.body.append(f)};
   </script><body><script>mount();</script>`;
 }
-async function until(fn){for(let i=0;i<60;i++){try{if(await fn())return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('condition timed out');}
+async function until(fn,tries=60){for(let i=0;i<tries;i++){try{if(await fn())return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('condition timed out');}
 (async()=>{
   await until(async()=> (await fetch(url)).ok);
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox']});
@@ -33,14 +33,16 @@ async function until(fn){for(let i=0;i<60;i++){try{if(await fn())return;}catch{}
     await page.goto(url);
     await page.locator('#sample').click();
     await until(async()=>await page.inputValue('#entry')==='index.html');
-    async function exportZip(kind){
+    assert.equal(await page.inputValue('#mode'),'manual');
+    assert.equal(await page.locator('#ruleField').isHidden(),true);
+    async function exportZip(kind,fixture='course'){
       await page.locator('#build').click();
       await until(async()=>{if((await page.locator('#status').getAttribute('class')).includes('error')) throw Error(await page.locator('#status').textContent());return page.locator('#download').isVisible();}).catch(async()=>{throw Error(await page.locator('#status').textContent());});
       const file=path.join(downloads,`scorm-${kind}-generated.zip`);
       const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
       await download.saveAs(file);
       if(kind==='hook') assert.equal(download.suggestedFilename(),'course-review.zip');
-      execFileSync('python3',['test/verify.py',file,path.join(tmp,kind),kind],{stdio:'inherit'});
+      execFileSync('python3',['test/verify.py',file,path.join(tmp,kind),kind,fixture],{stdio:'inherit'});
     }
     await exportZip('manual');
     await page.screenshot({path:path.join(downloads,'scorm-packager-desktop.png'),fullPage:true});
@@ -94,7 +96,44 @@ async function until(fn){for(let i=0;i<60;i++){try{if(await fn())return;}catch{}
     await page.evaluate(()=>document.querySelector('#sco').src='about:blank');
     await until(()=>page.evaluate(()=>log.some(x=>x[0]==='finish')));
     assert.equal((await getState(page))['cmi.core.lesson_status'],'incomplete');
+    // Auto completion: a stage game that declares its own stages is detected, packaged and finished without a button.
+    await page.goto(url);
+    await page.locator('#dirInput').setInputFiles(path.join(root,'test/fixture/stages'));
+    await until(async()=>await page.locator('#sourceName').textContent()==='stages');
+    await until(async()=>await page.inputValue('#mode')==='auto');
+    assert.match(await page.inputValue('#rule'),/STAGES_META/);
+    assert.match(await page.locator('#ruleSummary').textContent(),/tasks/);
+    assert.equal(await page.locator('#ruleEvidenceList li').count(),2);
+    await exportZip('auto','stages');
+    fs.writeFileSync(path.join(tmp,'auto.html'),harness('auto'));
+    await page.goto(`${origin}/auto.html`);
+    sco=page.frameLocator('#sco');course=sco.frameLocator('#course');
+    await course.locator('#stage-title').waitFor();
+    assert.equal(await sco.locator('#complete').isHidden(),true);
+    assert.equal((await getState(page))['cmi.core.lesson_status'],'incomplete');
+    for(const stage of [1,2,3]){
+      const tasks=course.locator('#items button');
+      for(let i=0,n=await tasks.count();i<n;i++)await tasks.nth(i).click();
+      if(stage<3)await course.locator('#next').click();
+      if(stage===1)assert.equal((await getState(page))['cmi.core.lesson_status'],'incomplete');
+    }
+    await until(async()=>(await getState(page))['cmi.core.lesson_status']==='completed');
+    assert.equal(await sco.locator('#complete').isHidden(),true);
+    await page.screenshot({path:path.join(downloads,'scorm-packager-auto.png')});
+    // A rule that cannot run must not strand the learner: the manual finish button appears and still completes.
+    await page.goto(url);
+    await page.locator('#dirInput').setInputFiles(path.join(root,'test/fixture/stages'));
+    await until(async()=>await page.inputValue('#mode')==='auto');
+    await page.fill('#rule','window.__missing.done');
+    await exportZip('autofallback','stages');
+    fs.writeFileSync(path.join(tmp,'autofallback.html'),harness('autofallback'));
+    await page.goto(`${origin}/autofallback.html`);
+    sco=page.frameLocator('#sco');
+    await until(async()=>await sco.locator('#complete').isVisible(),200);
+    assert.match(await sco.locator('#message').textContent(),/לא עבדה/);
+    await sco.locator('#complete').click();
+    await until(async()=>(await getState(page))['cmi.core.lesson_status']==='completed');
     assert.deepEqual(failures,[]);assert.deepEqual(out,[]);
-    console.log('ZIP and folder input, local download, settings, manual completion, resume, score, session finish, multi-page nav, zero external requests and responsive UI passed.');
+    console.log('ZIP and folder input, local download, settings, manual completion, auto completion from a detected stage model, resume, score, session finish, multi-page nav, zero external requests and responsive UI passed.');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>srv.kill());

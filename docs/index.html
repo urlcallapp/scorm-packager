@@ -52,11 +52,18 @@
             </div>
             <label>איך לדווח השלמה?<select id="mode" name="mode">
               <option value="manual">כפתור ״סיום קורס״ ללומד</option>
+              <option value="auto">אוטומטית, לפי מצב המשחק (זיהוי מה־ZIP)</option>
               <option value="hook">המשחק קובע מתי הושלם (JavaScript)</option>
               <option value="launch">פתיחה בלבד, בלי סימון השלמה</option>
               <option value="existing">התוכן כבר יודע לדווח ל־SCORM 1.2</option>
             </select></label>
             <p id="modeHelp" class="muted tiny"></p>
+            <div id="ruleField" class="rule" hidden>
+              <label>ביטוי שקובע מתי המשחק הושלם<textarea id="rule" name="rule" rows="3" dir="ltr" spellcheck="false" maxlength="2000" placeholder="stageData.allDone === true"></textarea></label>
+              <p id="ruleSummary" class="muted tiny"></p>
+              <details id="ruleEvidence" hidden><summary>מה זוהה ב־ZIP</summary><ul id="ruleEvidenceList"></ul></details>
+              <p class="muted tiny">הביטוי רץ בתוך דף המשחק שבתוך החבילה, כל כ־0.7 שניות, ומחזיר true כשהמשחק נגמר. הוא לא נשלח לשום מקום. אם הביטוי נכשל, הלומד יקבל כפתור סיום ידני.</p>
+            </div>
             <details class="advanced"><summary>הגדרות מתקדמות</summary>
               <p class="muted tiny">אפשר להשאיר את כל השדות בברירת המחדל. ההשפעה של נתוני SCORM תלויה ב־LMS.</p>
               <h3>מזהים ומטא־דאטה</h3>
@@ -101,7 +108,7 @@
         <div class="rail-label"><span aria-hidden="true">●</span> אחרי האריזה</div>
         <section class="aside-section"><h2>בדיקה ב־<bdi>scorm.dev</bdi></h2><p>אחרי ההורדה, פתחו את הסימולטור ובחרו בו את ה־ZIP. אפשר לבדוק את הפתיחה ואת דיווחי ה־SCORM. הסימולטור לא ממיר HTML לחבילת SCORM.</p><a href="https://scorm.dev/" target="_blank" rel="noopener noreferrer">פתיחת הסימולטור ↗</a></section>
         <section class="aside-section"><h2>העלאה ל־<bdi>Cornerstone</bdi></h2><p>העלו את ה־ZIP בלי לחלץ. בדקו את הטיוטה במערכת לפני פרסום.</p><div dir="ltr" class="crumbs">Admin › Tools › Learning › Content Uploader</div><a href="https://help.csod.com/help/csod_0/Content/Content/Content_Uploader/Create_New_Online_Course/Content_Uploader_-_Upload_Files.htm" target="_blank" rel="noopener noreferrer">מדריך ההעלאה הרשמי ↗</a></section>
-        <section class="aside-section"><h2>מה עדיין צריך לחבר?</h2><p>לזיהוי ניצחון, שמירת מצב או ציון צריך לחבר את הקוד של המשחק ל־SCORM. הקובץ שנוצר לא מזהה את הלוגיקה הזאת מעצמו.</p><a href="https://github.com/urlcallapp/scorm-packager#javascript-bridge" target="_blank" rel="noopener noreferrer">דוגמאות חיבור לקוד ↗</a></section>
+        <section class="aside-section"><h2>מה עדיין צריך לחבר?</h2><p>בהשלמה אוטומטית הכלי מזהה את מבנה השלבים שהמשחק מצהיר עליו, ומדווח השלמה כשכולם הושלמו. לציון, לשמירת מצב או למבנה אחר צריך לחבר את הקוד של המשחק ל־SCORM.</p><a href="https://github.com/urlcallapp/scorm-packager#javascript-bridge" target="_blank" rel="noopener noreferrer">דוגמאות חיבור לקוד ↗</a></section>
       </aside>
     </div>
     <footer><span dir="ltr">SCORM Packager · 1.2</span><span>האתר לא מריץ את קובצי המקור. בדקו רק תוכן שאתם סומכים עליו.</span></footer>
